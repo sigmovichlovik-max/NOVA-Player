@@ -48,16 +48,4 @@ class MainActivity : Activity() {
 
         val playButton = Button(this).apply {
             text = "▶  PLAY"
-            textSize = 18f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(greenColor)
-        }
-
-        layout.addView(title)
-        layout.addView(subtitle)
-        layout.addView(song)
-        layout.addView(playButton)
-
-        setContentView(layout)
-    }
-}
+            textSize
