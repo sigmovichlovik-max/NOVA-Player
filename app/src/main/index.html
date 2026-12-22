@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Локальный плеер</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="style.css" onerror="lpMiss('style.css')">
+<link rel="stylesheet" href="dj.css" onerror="lpMiss('dj.css')">
+<script>
+window.lpMiss=function(n){ var d=document.createElement('div'); d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99;background:#e5484d;color:#fff;padding:10px;font:13px sans-serif'; d.textContent='Не найден файл '+n+'. Добавь его в «Другие файлы» конструктора рядом с index.html'; (document.body||document.documentElement).appendChild(d); };
+window.addEventListener('error',function(e){
+  if(window.__b) return; window.__b=1;
+  function show(){ var d=document.createElement('div'); d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99;background:#e5484d;color:#fff;padding:10px;font:13px sans-serif'; d.textContent='Ошибка запуска: '+e.message+(e.lineno?' (стр. '+e.lineno+')':''); document.body.appendChild(d); }
+  if(document.body) show(); else document.addEventListener('DOMContentLoaded',show);
+});
+</script>
+</head>
+<body>
+<header>
+  <div class="row">
+    <strong>🎧 Локальный плеер</strong>
+    <span class="ver" id="ver"></span>
+    <span class="sp"></span>
+    <button id="djBtn" class="sm" title="DJ-режим">🎚</button>
+    <button id="wBtn" class="sm" title="Виджеты">🎛</button>
+    <button id="setBtn" class="sm" title="Настройки">⚙</button>
+    <button id="logBtn" class="sm" title="Что нового">✨</button>
+  </div>
+  <div class="row">
+    <button class="primary" id="addFiles">🎵 Файлы</button>
+    <button id="folderBtn">📁 Папка</button>
+    <input type="file" id="files" accept="audio/*" multiple>
+    <input type="file" id="folder" webkitdirectory multiple>
+    <input type="file" id="filesAny" multiple>
+    <span class="count" id="count">Треков: 0</span>
+  </div>
+  <div class="row"><input type="search" id="search" placeholder="Поиск по названию"><button id="favF" title="Только избранное">❤</button></div>
+</header>
+
+<section class="wg" id="widgets" hidden>
+  <div class="card wide"><div class="row"><h4>Виджеты</h4><span class="sp"></span><button class="sm primary" id="wClose">✕ Закрыть</button></div></div>
+  <div class="card wide" id="cViz"><div class="row wrap"><h4>Визуализатор</h4><span class="sp"></span><button class="sm" id="vzPrev">◀</button><span class="count" id="vzName"></span><button class="sm" id="vzNext">▶</button><button class="sm" id="vzColor">🎨</button><button class="sm" id="vzBig">⛶</button></div><canvas id="viz"></canvas></div>
+  <div class="card wide" id="cEq"><h4>Эквалайзер</h4>
+    <div class="eq"><span>Басы</span><input type="range" id="eq0" min="-12" max="12" step="1" value="0"></div>
+    <div class="eq"><span>Середина</span><input type="range" id="eq1" min="-12" max="12" step="1" value="0"></div>
+    <div class="eq"><span>Высокие</span><input type="range" id="eq2" min="-12" max="12" step="1" value="0"></div>
+    <button class="sm" id="eqReset">Сбросить</button>
+  </div>
+  <div class="card" id="cSpeed"><h4>Скорость</h4>
+    <select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+  </div>
+  <div class="card" id="cSleep"><h4>Таймер сна</h4>
+    <select id="sleep"><option value="0">Выкл</option><option value="15">15 мин</option><option value="30">30 мин</option><option value="45">45 мин</option><option value="60">60 мин</option><option value="90">90 мин</option></select>
+    <span class="count" id="sleepLeft"></span>
+  </div>
+  <div class="card wide" id="cStats"><h4>Статистика</h4><div id="stats"></div></div>
+</section>
+
+<section class="wg" id="settings" hidden>
+  <div class="card wide"><div class="row"><h4>⚙ Настройки</h4><span class="sp"></span><button class="sm primary" id="sClose">✕ Закрыть</button></div></div>
+  <div class="card wide"><h4>Хранилище</h4>
+    <div class="count">Музыка берётся из хранилища приложения: добавленные файлы сохраняются в нём и доступны без повторного выбора.</div>
+    <div id="storage" class="count"></div><div id="diag" class="count"></div>
+    <button class="primary" id="sAddFiles">🎵 Добавить файлы</button>
+    <button class="sm" id="sAddAny">📄 Добавить файлы (любые типы)</button>
+    <button class="sm" id="sFolder">📁 Добавить папку</button>
+    <button class="sm" id="dirChange" hidden>📁 Сменить папку-источник</button>
+    <label class="row"><input type="checkbox" id="sAuto"> Подгружать новые треки из папки при запуске</label>
+    <button class="sm" id="clearAll">🗑 Очистить библиотеку</button>
+  </div>
+  <div class="card wide"><h4>Воспроизведение</h4>
+    <label class="row"><input type="checkbox" id="sShuffle"> Перемешивать</label>
+    <label class="row"><input type="checkbox" id="sRepeat"> Повторять трек</label>
+    <label class="row"><input type="checkbox" id="sResume"> Продолжать с того же места после запуска</label>
+    <label class="row"><input type="checkbox" id="sFade"> Плавно затихать, когда сработал таймер сна</label>
+    <label class="row"><input type="checkbox" id="sSkb"> Кнопки перемотки ⏪ ⏩ в плеере</label>
+    <div class="row"><span>Шаг перемотки</span><span class="sp"></span><select id="sSkip"><option value="5">5 с</option><option value="10">10 с</option><option value="15">15 с</option><option value="30">30 с</option><option value="60">60 с</option></select></div>
+  </div>
+  <div class="card wide"><h4>Внешний вид</h4>
+    <button class="sm" id="theme"></button>
+    <div class="count">Цвет акцента</div>
+    <div class="row wrap" id="swatches"></div>
+    <div class="row"><span>Свой цвет</span><span class="sp"></span><input type="color" id="sAccent" value="#1db954"></div>
+    <div class="row"><span>Скругление</span><span class="sp"></span><select id="sRadius"><option value="2">Острые</option><option value="10">Обычные</option><option value="18">Круглые</option></select></div>
+    <div class="row"><span>Плотность списка</span><span class="sp"></span><select id="sPad"><option value="5">Компактно</option><option value="10">Обычно</option><option value="16">Просторно</option></select></div>
+    <div class="row"><span>Размер текста списка</span><span class="sp"></span><select id="sFs"><option value="14">Мелкий</option><option value="16">Обычный</option><option value="18">Крупный</option><option value="20">Очень крупный</option></select></div>
+  </div>
+  <div class="card wide"><h4>Список треков</h4>
+    <div class="row"><span>Сортировка</span><span class="sp"></span><select id="sSort"><option value="name">По названию А→Я</option><option value="nameDesc">По названию Я→А</option><option value="added">Сначала старые</option><option value="addedDesc">Сначала новые</option></select></div>
+    <label class="row"><input type="checkbox" id="sNum"> Показывать номера</label>
+    <label class="row"><input type="checkbox" id="sBtns"> Показывать кнопки ❤ и ✕</label>
+    <label class="row"><input type="checkbox" id="sVol"> Показывать ползунок громкости</label>
+    <label class="row"><input type="checkbox" id="sClean"> Чистить названия (убирать номер в начале и «_»)</label>
+  </div>
+  <div class="card wide"><h4>Виджеты</h4>
+    <div class="count">Что показывать в окне 🎛</div>
+    <div id="wToggles"></div>
+  </div>
+  <div class="card wide"><h4>Визуализатор</h4>
+    <div class="row"><span>Вид</span><span class="sp"></span><select id="sVizStyle"><option value="bars">Столбики</option><option value="mirror">Зеркало</option><option value="line">Линия</option><option value="area">Область</option><option value="wave">Осциллограф</option><option value="circle">Круг</option><option value="dots">Точки</option></select></div>
+    <div class="row"><span>Цвет</span><span class="sp"></span><select id="sVizColor"><option value="accent">Акцент</option><option value="rainbow">Радуга</option><option value="gradient">Градиент</option><option value="level">По громкости</option></select></div>
+    <div class="row"><span>Второй цвет (градиент, громкость)</span><span class="sp"></span><input type="color" id="sVizColor2" value="#ff4fa3"></div>
+    <div class="row"><span>Плотность</span><span class="sp"></span><select id="sVizN"><option value="24">Редкая</option><option value="48">Обычная</option><option value="64">Частая</option><option value="96">Очень частая</option></select></div>
+    <div class="row"><span>Высота</span><span class="sp"></span><select id="sVizH"><option value="60">Низкая</option><option value="100">Средняя</option><option value="160">Высокая</option><option value="240">Очень высокая</option></select></div>
+    <div class="row"><span>Чувствительность</span><span class="sp"></span><select id="sVizGain"><option value="0.7">Низкая</option><option value="1">Обычная</option><option value="1.5">Высокая</option><option value="2.2">Максимум</option></select></div>
+    <div class="row"><span>Сглаживание</span><span class="sp"></span><select id="sVizSmooth"><option value="0">Нет</option><option value="0.5">Среднее</option><option value="0.8">Сильное</option></select></div>
+    <div class="row"><span>Детализация частот</span><span class="sp"></span><select id="sVizFft"><option value="128">Низкая</option><option value="256">Обычная</option><option value="512">Высокая</option><option value="1024">Максимум</option></select></div>
+    <div class="row"><span>Частота кадров</span><span class="sp"></span><select id="sVizFps"><option value="30">30 (экономия батареи)</option><option value="60">60</option></select></div>
+    <label class="row"><input type="checkbox" id="sVizLog"> Логарифмическая шкала частот</label>
+    <label class="row"><input type="checkbox" id="sVizPeaks"> Пики (столбики, зеркало)</label>
+    <label class="row"><input type="checkbox" id="sVizRound"> Скруглённые столбики</label>
+    <label class="row"><input type="checkbox" id="sVizPulse"> Пульс фона на басах</label>
+    <label class="row"><input type="checkbox" id="sMini"> Мини-визуализатор в плеере</label>
+  </div>
+  <div class="card wide"><h4>О приложении</h4><div class="count" id="sVer"></div>
+    <button class="sm" id="sLog">✨ Что нового</button>
+    <button class="sm" id="sReset">↺ Сбросить настройки</button>
+  </div>
+</section>
+
+<ul id="list"></ul>
+
+<footer>
+  <canvas id="miniViz" hidden></canvas>
+  <div id="title">Ничего не играет</div>
+  <div class="err" id="err"></div>
+  <div class="seek"><span id="cur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0"><span id="dur">0:00</span></div>
+  <div class="ctrl">
+    <button id="shuffle" title="Shuffle">🔀</button>
+    <button id="skBack" class="skb" title="Назад">⏪</button>
+    <button id="prev" title="Назад">⏮</button>
+    <button id="play" class="play" title="Играть">▶</button>
+    <button id="next" title="Вперёд">⏭</button>
+    <button id="skFwd" class="skb" title="Вперёд">⏩</button>
+    <button id="repeat" title="Повтор">🔁</button>
+  </div>
+  <div class="vol">🔊 <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8"></div>
+</footer>
+
+<div id="modal" hidden><div class="sheet"><h3>Что нового</h3><div id="logBody"></div><button class="primary" id="logClose">Понятно</button></div></div>
+<div id="toast" hidden></div>
+<audio id="audio" preload="metadata"></audio>
+
+<script src="changelog.js" onerror="lpMiss('changelog.js')"></script>
+<script src="visualizer.js" onerror="lpMiss('visualizer.js')"></script>
+<script src="app.js" onerror="lpMiss('app.js')"></script>
+<script src="dj.js" onerror="lpMiss('dj.js')"></script>
+<script src="folder.js" onerror="lpMiss('folder.js')"></script>
+</body>
+</html>
