@@ -199,3 +199,4 @@ class MainActivity : Activity() {
         player = null
         super.onDestroy()
     }
+}
